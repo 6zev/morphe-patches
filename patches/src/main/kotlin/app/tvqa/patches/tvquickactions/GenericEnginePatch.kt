@@ -226,10 +226,22 @@ private fun geNeutraliseConstructors(
     var count = 0
     var slot = base
 
+    // Only RELATIVE relocations may be retargeted. A symbol-based one (for example
+    // R_AARCH64_ABS64 against OPENSSL_cpuid_setup) computes symbol + addend, so writing the gadget
+    // there moves a real function pointer outside the library and the loader jumps into
+    // non-executable memory.
+    val relativeType = if (is64) 1027L else 23L
+
     while (slot < base + size) {
-        val addendOffset = addends[slot]
-        if (addendOffset != null) {
-            geW(data, addendOffset, 8, gadget)
+        val entry = addends[slot]
+
+        if (entry != null && entry.first != relativeType) {
+            slot += step
+            continue
+        }
+
+        if (entry != null) {
+            geW(data, entry.second, if (is64) 8 else 4, gadget)
         } else {
             geW(data, segments.offsetOf(slot), step, gadget)
         }
@@ -240,23 +252,25 @@ private fun geNeutraliseConstructors(
 }
 
 
-/** vaddr of a slot -> file offset of its RELA addend. */
+/** vaddr of a slot -> (relocation type, file offset of its RELA addend). */
 private fun relaAddends(
     data: ByteArray,
     segments: List<GeSegment>,
     dynamic: Map<Long, Long>,
     is64: Boolean,
-): Map<Long, Int> {
+): Map<Long, Pair<Long, Int>> {
     val rela = dynamic[GE_DT_RELA] ?: return emptyMap()
     val size = dynamic[GE_DT_RELASZ] ?: return emptyMap()
     val entrySize = dynamic[GE_DT_RELAENT] ?: (if (is64) 24 else 12)
     val start = segments.offsetOf(rela)
 
-    val out = mutableMapOf<Long, Int>()
+    val out = mutableMapOf<Long, Pair<Long, Int>>()
     var offset = start
     while (offset < start + size) {
         val slot = geU(data, offset, if (is64) 8 else 4)
-        out[slot] = offset + (if (is64) 16 else 8)
+        val info = geU(data, offset + (if (is64) 8 else 4), if (is64) 8 else 4)
+        val type = if (is64) info and 0xFFFFFFFFL else info and 0xFF
+        out[slot] = type to (offset + (if (is64) 16 else 8))
         offset += entrySize.toInt()
     }
     return out
