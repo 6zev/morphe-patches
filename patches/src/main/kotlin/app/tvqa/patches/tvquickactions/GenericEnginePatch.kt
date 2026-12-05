@@ -216,17 +216,49 @@ private fun geNeutraliseConstructors(
     val size = dynamic[GE_DT_INIT_ARRAYSZ] ?: 0L
     if (size <= 0) return 0
 
+    // ELF32 (REL) keeps the target in the array itself; ELF64 (RELA) keeps it in the relocation
+    // addend, and writing the array there does nothing because the loader overwrites it with
+    // addend + load bias.
+    val addends = if (is64) relaAddends(data, segments, dynamic, is64) else emptyMap()
+
     val step = if (is64) 8 else 4
     var count = 0
     var slot = base
 
     while (slot < base + size) {
-        val slotOffset = segments.offsetOf(slot)
-        geW(data, slotOffset, step, gadget)
+        val addendOffset = addends[slot]
+        if (addendOffset != null) {
+            geW(data, addendOffset, 8, gadget)
+        } else {
+            geW(data, segments.offsetOf(slot), step, gadget)
+        }
         count++
         slot += step
     }
     return count
+}
+
+
+/** vaddr of a slot -> file offset of its RELA addend. */
+private fun relaAddends(
+    data: ByteArray,
+    segments: List<GeSegment>,
+    dynamic: Map<Long, Long>,
+    is64: Boolean,
+): Map<Long, Int> {
+    val rela = dynamic[GE_DT_RELA] ?: return emptyMap()
+    val size = dynamic[GE_DT_RELASZ] ?: return emptyMap()
+    val entrySize = dynamic[GE_DT_RELAENT] ?: (if (is64) 24 else 12)
+    val start = segments.offsetOf(rela)
+
+    val out = mutableMapOf<Long, Int>()
+    var offset = start
+    while (offset < start + size) {
+        val slot = geU(data, offset, if (is64) 8 else 4)
+        out[slot] = offset + (if (is64) 16 else 8)
+        offset += entrySize.toInt()
+    }
+    return out
 }
 
 private fun gePltStub(
