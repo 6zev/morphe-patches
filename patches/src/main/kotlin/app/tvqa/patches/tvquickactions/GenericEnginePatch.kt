@@ -83,6 +83,7 @@ val genericEnginePatch = resourcePatch(
 
 private val LIBRARIES = listOf(
     "lib/arm64-v8a/libd.so",
+    "lib/arm64-v8a/liba.so",
     "lib/armeabi-v7a/libd.so",
     "lib/armeabi-v7a/liba.so",
 )
