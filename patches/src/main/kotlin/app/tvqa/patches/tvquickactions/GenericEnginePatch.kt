@@ -226,6 +226,27 @@ private fun geNeutraliseConstructors(
     var count = 0
     var slot = base
 
+    if (!is64) {
+        // 32-bit: write `bx lr` into each constructor's own first instruction. Redirecting the
+        // table instead is not equivalent - a Thumb pointer taken from the middle of .text can land
+        // in a page the loader did not map executable, and the process dies with SEGV_ACCERR inside
+        // call_constructors.
+        var patchedCtors = 0
+        for (entry in geInitArray(data, segments, dynamic, is64)) {
+            val target = entry and 1L.inv()
+            if (target == 0L) continue
+            val offset = try {
+                segments.offsetOf(target)
+            } catch (exception: PatchException) {
+                continue
+            }
+            data[offset] = 0x70.toByte()
+            data[offset + 1] = 0x47.toByte()
+            patchedCtors++
+        }
+        return patchedCtors
+    }
+
     // Only RELATIVE relocations may be retargeted. A symbol-based one (for example
     // R_AARCH64_ABS64 against OPENSSL_cpuid_setup) computes symbol + addend, so writing the gadget
     // there moves a real function pointer outside the library and the loader jumps into
@@ -272,6 +293,28 @@ private fun relaAddends(
         val type = if (is64) info and 0xFFFFFFFFL else info and 0xFF
         out[slot] = type to (offset + (if (is64) 16 else 8))
         offset += entrySize.toInt()
+    }
+    return out
+}
+
+
+/** Raw init_array values, read through DT_INIT_ARRAY. */
+private fun geInitArray(
+    data: ByteArray,
+    segments: List<GeSegment>,
+    dynamic: Map<Long, Long>,
+    is64: Boolean,
+): List<Long> {
+    val base = dynamic[GE_DT_INIT_ARRAY] ?: return emptyList()
+    val size = dynamic[GE_DT_INIT_ARRAYSZ] ?: 0L
+    if (size <= 0) return emptyList()
+
+    val step = if (is64) 8 else 4
+    val out = mutableListOf<Long>()
+    var slot = base
+    while (slot < base + size) {
+        out += geU(data, segments.offsetOf(slot), step)
+        slot += step
     }
     return out
 }
