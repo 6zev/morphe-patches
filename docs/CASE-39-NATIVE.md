@@ -47,3 +47,20 @@ separate-process mode still does not answer. The remaining defect is the failing
 `GetMethodID` inside `nativeDispatch`: its name and signature are obfuscated (the string table is
 encrypted and the calls go through a jump table), so finding it needs a string deobfuscator
 rather than more log rounds.
+
+## Version-agnostic patching
+
+`genericEnginePatch` (Kotlin) and `docs/elfscan.py` + `docs/generic_patch.py` (the reference
+implementation used to verify it) discover every target from the library itself:
+
+| Target | How it is found |
+|---|---|
+| constructors | `DT_INIT_ARRAY` + `DT_INIT_ARRAYSZ`; each slot is pointed at an existing `ret` / `bx lr` in the same library |
+| `pthread_mutex_destroy`, `dlclose` | `DT_JMPREL` jump-slot relocation names the symbol, then the PLT stub body is decoded (`add ip,pc` + `add ip,ip` + `ldr pc,[ip]`) to get the stub of that symbol |
+| call sites of those stubs | every `bl`/`blx` in the LOAD segments whose computed target is the stub |
+| `Java_p0_e_nativeControl` | `DT_SYMTAB` + `DT_STRTAB` |
+
+Verified against versionCode 435: the scanner reports the same ten `libd` constructors, the same
+twelve `liba` constructors, `pthread_mutex_destroy` at `0x7C78A0` with **five** call sites and
+`0x8EFF20` with **four** — exactly the numbers that had been found by hand, which is what makes the
+structural approach trustworthy for the next release.
