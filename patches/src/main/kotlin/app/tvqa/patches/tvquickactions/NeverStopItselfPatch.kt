@@ -35,6 +35,7 @@ private const val STOP_RECENT_APPS = "$OWN_PACKAGE.STOP_RECENT_APPS"
 private const val ADB_SERVICE = "Ldev/vodik7/tvquickactions/services/AdbLibService;"
 private const val SHELL_HELPER = "Ldev/vodik7/tvquickactions/util/K;"
 private const val STRING = "Ljava/lang/String;"
+private const val INTENT = "Landroid/content/Intent;"
 private const val STREAM = "LV3/j;"
 private const val RECENT_APPS_LIST = "Ljava/util/concurrent/CopyOnWriteArrayList;"
 
@@ -98,9 +99,28 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopCommand() 
     val actionIndex = instructions.indexOfFirst { it.stringConstant() == RUN_COMMAND }
     if (actionIndex < 0) throw PatchException("Could not find the run command action")
 
-    // The request is handed to the method that runs it locally: the one place a command reaches
-    // the shell.
-    val runner = instructions.drop(actionIndex).asSequence()
+    // The RUN_COMMAND branch hands the raw Intent to a local helper (`v(Intent)` in 3.9.0, other
+    // names in other builds), which pulls the "command" extra out and forwards it. Resolve that
+    // helper from the branch itself instead of guessing a name, then follow it to the method that
+    // takes the command as a single String.
+    val runIntent = instructions.drop(actionIndex).asSequence()
+        .mapNotNull { it.methodCall() }
+        .firstOrNull { call ->
+            call.definingClass == ADB_SERVICE && call.returnType == "V" &&
+                call.parameterTypes.map { it.toString() } == listOf(INTENT)
+        }
+        ?: throw PatchException("Could not find the RUN_COMMAND handler")
+
+    val handler = service.methods.firstOrNull { method ->
+        method.name == runIntent.name && method.returnType.toString() == runIntent.returnType &&
+            method.parameterTypes.map { it.toString() } ==
+            runIntent.parameterTypes.map { it.toString() }
+    } ?: throw PatchException("Could not find the RUN_COMMAND handler body")
+
+    val handlerCalls = handler.implementation?.instructions?.toList()
+        ?: throw PatchException("The RUN_COMMAND handler has no body")
+
+    val runReference = handlerCalls.asSequence()
         .mapNotNull { it.methodCall() }
         .firstOrNull { call ->
             call.definingClass == ADB_SERVICE && call.returnType == "V" &&
@@ -109,9 +129,9 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopCommand() 
         ?: throw PatchException("Could not find where AdbLibService runs a command")
 
     val run = service.methods.firstOrNull { method ->
-        method.name == runner.name && method.returnType.toString() == runner.returnType &&
+        method.name == runReference.name && method.returnType.toString() == runReference.returnType &&
             method.parameterTypes.map { it.toString() } ==
-            runner.parameterTypes.map { it.toString() }
+            runReference.parameterTypes.map { it.toString() }
     } ?: throw PatchException("Could not find the command runner")
 
     val implementation = run.implementation
