@@ -177,7 +177,6 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.reportLicensedOnDeny()
         }
 
         if (changed) {
-            method.implementation = implementation
             println("[unlock] ${method.name}: licence refusals now answer licensed")
         }
     }
