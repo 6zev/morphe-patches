@@ -6,6 +6,7 @@
 
 package app.tvqa.patches.tvquickactions
 
+import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
@@ -33,7 +34,6 @@ private const val STOP_COMMAND = "am force-stop $OWN_PACKAGE"
 private const val STOP_RECENT_APPS = "$OWN_PACKAGE.STOP_RECENT_APPS"
 
 private const val ADB_SERVICE = "Ldev/vodik7/tvquickactions/services/AdbLibService;"
-private const val SHELL_HELPER = "Ldev/vodik7/tvquickactions/util/K;"
 private const val STRING = "Ljava/lang/String;"
 private const val INTENT = "Landroid/content/Intent;"
 private const val STREAM = "LV3/j;"
@@ -159,26 +159,21 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopCommand() 
  * Drops a command that stops the app's own package in the shell helper the app uses for custom
  * "ADB command" actions, and records it under the `TVQA-GUARD` tag.
  *
- * That helper (`util.K.K`) opens the ADB shell itself instead of handing the command to
- * AdbLibService, so the guard there never sees such a command. It also runs after the app has
- * substituted the `{...}` variables of the action, which is the only point at which the command
- * that will run is known. `AdbLibService.t` is the same shell entry point for callers that use it
- * directly, and is covered for the same reason.
+ * That helper (`util/Q.S` in 3.9.0, logged as `AdbShellHelper`) opens the ADB shell itself instead
+ * of handing the command to AdbLibService, so the guard there never sees such a command. It also
+ * runs after the app has substituted the `{...}` variables of the action, which is the only point
+ * at which the command that will run is known.
  */
 private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopInShellHelpers() {
+    val shellHelper = classDefByStrings("AdbShellHelper", StringComparisonType.EQUALS).firstOrNull()
+        ?: throw PatchException("Could not find the AdbShellHelper class")
+
     dropOwnStopCommands(
-        owner = SHELL_HELPER,
-        name = "K",
+        owner = shellHelper.type.toString(),
+        name = "S",
         parameters = listOf("Landroid/content/Context;", STRING),
         isStatic = true,
-        tag = "TVQA-GUARD/K.K",
-    )
-    dropOwnStopCommands(
-        owner = ADB_SERVICE,
-        name = "t",
-        parameters = listOf(STRING),
-        isStatic = false,
-        tag = "TVQA-GUARD/AdbLibService.t",
+        tag = "TVQA-GUARD/AdbShellHelper",
     )
 }
 
@@ -232,6 +227,11 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.dropOwnStopCommands(
 /**
  * Takes the app out of the list of recent apps its own "stop recent apps" action works from, which
  * is the route the action takes when ADB is not in use.
+ *
+ * The list is built as `new CopyOnWriteArrayList(SOMETHING)` and then shrunk before it is
+ * iterated: `remove(pkg)` for the foreground app and `removeAll(V.P1)` for the ones the user
+ * excluded. The app's own package is inserted as one more `remove` right before the first
+ * `removeAll`, so it never survives into the iteration.
  */
 private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnPackageInRecentApps() {
     val receiver = classDefByStrings(STOP_RECENT_APPS).firstOrNull()
@@ -247,33 +247,39 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnPackageInRecen
         ?: throw PatchException("The recent apps code has no body")
 
     val instructions = implementation.instructions.toList()
-    val actionIndex = instructions.indexOfFirst { it.stringConstant() == STOP_RECENT_APPS }
 
-    // The list of apps to stop is built, the app itself is filtered out of it, and then it is
-    // iterated. The package is removed from the list just before that iteration.
-    val iteration = instructions.withIndex().firstOrNull { (index, instruction) ->
-        index > actionIndex && (instruction.methodCall()?.let {
-            it.name == "iterator" && it.definingClass == RECENT_APPS_LIST
+    // The list is the register of the CopyOnWriteArrayList constructor call.
+    val listCtorIndex = instructions.indexOfFirst { instruction ->
+        (instruction.methodCall()?.let {
+            it.name == "<init>" && it.definingClass == RECENT_APPS_LIST
         } == true)
-    } ?: throw PatchException("Could not find where the recent apps are iterated")
+    }
+    if (listCtorIndex < 0) throw PatchException("Could not find the recent apps list")
 
-    val list = iteration.value.registersUsed.firstOrNull()
+    val list = instructions[listCtorIndex].registersUsed.firstOrNull()
         ?: throw PatchException("Could not find the register holding the recent apps")
 
-    // The register the iteration call does not use, which the code before it has finished with:
-    // it held the collection the previous call removed, and is overwritten by the move-result
-    // below in the original code path anyway.
-    val scratch = if (list == 3) 4 else 3
-    if (scratch >= implementation.registerCount) {
-        throw PatchException("Could not find a register to remove the app with")
-    }
+    // Insert before the first removeAll (the excluded apps), or before the iteration.
+    val removeAllIndex = instructions.withIndex().firstOrNull { (index, instruction) ->
+        index > listCtorIndex && (instruction.methodCall()?.let {
+            it.name == "removeAll" && it.definingClass == RECENT_APPS_LIST
+        } == true)
+    }?.index
+        ?: instructions.withIndex().firstOrNull { (index, instruction) ->
+            index > listCtorIndex && (instruction.methodCall()?.let {
+                it.name == "iterator" && it.definingClass == RECENT_APPS_LIST
+            } == true)
+        }?.index
+        ?: throw PatchException("Could not find where the recent apps are iterated")
 
+    // v0 and v1 are not live across this point (the list is only touched through `list`), so the
+    // guard uses them and leaves every parameter alone.
     stopRecentApps.addInstructions(
-        iteration.index,
+        removeAllIndex,
         """
-            const-string v$scratch, "$OWN_PACKAGE"
-            invoke-virtual {v$list, v$scratch}, $RECENT_APPS_LIST->remove(Ljava/lang/Object;)Z
-            move-result v$scratch
+            const-string v0, "$OWN_PACKAGE"
+            invoke-virtual {v$list, v0}, $RECENT_APPS_LIST->remove(Ljava/lang/Object;)Z
+            move-result v0
         """.trimIndent()
     )
 }
