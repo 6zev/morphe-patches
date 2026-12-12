@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-12T21:51:31",
-  "description": "## [1.8.1](https://github.com/6zev/morphe-patches/compare/v1.8.0...v1.8.1) (2026-12-12)\n\n### 🐛 Bug Fixes\n\n* **never-stop:** resolve the RUN_COMMAND handler instead of guessing ([94c1c45](https://github.com/6zev/morphe-patches/commit/94c1c45adfbde388b4708c3255899de844a74289))",
-  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.8.1/patches-1.8.1.mpp",
+  "created_at": "2026-12-12T22:07:13",
+  "description": "## [1.8.2](https://github.com/6zev/morphe-patches/compare/v1.8.1...v1.8.2) (2026-12-12)\n\n### 🐛 Bug Fixes\n\n* **never-stop:** stop guessing util/K and AdbLibService.t ([e2123b8](https://github.com/6zev/morphe-patches/commit/e2123b8dc44c843f38f4d22c35ea230dfa152011))",
+  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.8.2/patches-1.8.2.mpp",
   "signature_download_url": "",
-  "version": "1.8.1"
+  "version": "1.8.2"
 }

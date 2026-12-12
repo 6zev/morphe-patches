@@ -1,3 +1,9 @@
+## [1.8.2](https://github.com/6zev/morphe-patches/compare/v1.8.1...v1.8.2) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **never-stop:** stop guessing util/K and AdbLibService.t ([e2123b8](https://github.com/6zev/morphe-patches/commit/e2123b8dc44c843f38f4d22c35ea230dfa152011))
+
 ## [1.8.1](https://github.com/6zev/morphe-patches/compare/v1.8.0...v1.8.1) (2026-12-12)
 
 ### 🐛 Bug Fixes
