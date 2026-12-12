@@ -99,35 +99,42 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopCommand() 
     val actionIndex = instructions.indexOfFirst { it.stringConstant() == RUN_COMMAND }
     if (actionIndex < 0) throw PatchException("Could not find the run command action")
 
-    // The RUN_COMMAND branch is written differently in each build: 3.9.0 hands the raw Intent to a
-    // local helper (`v(Intent)`), 3.8.0 reads the "command" extra inline and calls the runner
-    // directly. Resolve whichever shape is present.
+    // The runner is reached through a different path in each build, and the two builds disagree in
+    // two places at once:
+    //   3.9.0  onStartCommand -> v(Intent) -> C(String)
+    //   3.8.0  onStartCommand -> v(String)      (the Intent is read inline)
+    // so try the direct call first and fall back to the Intent handler. Whichever branch exists,
+    // only one of the two lookups can succeed.
     val branch = instructions.drop(actionIndex)
-    val branchCall = branch.asSequence().mapNotNull { it.methodCall() }.firstOrNull()
 
-    val runReference = if (branchCall != null && branchCall.parameterTypes.map { it.toString() } ==
-        listOf(INTENT)
-    ) {
+    val directRunner = branch.asSequence()
+        .mapNotNull { it.methodCall() }
+        .firstOrNull { call ->
+            call.definingClass == ADB_SERVICE && call.returnType == "V" &&
+                call.parameterTypes.map { it.toString() } == listOf(STRING)
+        }
+
+    val runReference = directRunner ?: run {
+        val intentCall = branch.asSequence()
+            .mapNotNull { it.methodCall() }
+            .firstOrNull { call ->
+                call.definingClass == ADB_SERVICE && call.returnType == "V" &&
+                    call.parameterTypes.map { it.toString() } == listOf(INTENT)
+            }
+            ?: throw PatchException("Could not find the RUN_COMMAND handler")
+
         val handler = service.methods.firstOrNull { method ->
-            method.name == branchCall.name &&
-                method.returnType.toString() == branchCall.returnType &&
+            method.name == intentCall.name &&
+                method.returnType.toString() == intentCall.returnType &&
                 method.parameterTypes.map { it.toString() } ==
-                branchCall.parameterTypes.map { it.toString() }
+                intentCall.parameterTypes.map { it.toString() }
         } ?: throw PatchException("Could not find the RUN_COMMAND handler body")
 
         val handlerCalls = handler.implementation?.instructions?.toList()
             ?: throw PatchException("The RUN_COMMAND handler has no body")
 
+        // The handler reads the "command" extra and forwards it; that forward is the runner.
         handlerCalls.asSequence()
-            .mapNotNull { it.methodCall() }
-            .firstOrNull { call ->
-                call.definingClass == ADB_SERVICE && call.returnType == "V" &&
-                    call.parameterTypes.map { it.toString() } == listOf(STRING)
-            }
-            ?: throw PatchException("Could not find where AdbLibService runs a command")
-    } else {
-        // 3.8.0: the branch reads the extra and calls the runner itself.
-        branch.asSequence()
             .mapNotNull { it.methodCall() }
             .firstOrNull { call ->
                 call.definingClass == ADB_SERVICE && call.returnType == "V" &&
