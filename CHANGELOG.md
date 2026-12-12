@@ -1,3 +1,9 @@
+## [1.8.3](https://github.com/6zev/morphe-patches/compare/v1.8.2...v1.8.3) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **never-stop:** support both the 3.8 and 3.9 layouts ([b2da3e5](https://github.com/6zev/morphe-patches/commit/b2da3e5fe5abbe65e4e33f3d196167846d617ca0))
+
 ## [1.8.2](https://github.com/6zev/morphe-patches/compare/v1.8.1...v1.8.2) (2026-12-12)
 
 ### 🐛 Bug Fixes
