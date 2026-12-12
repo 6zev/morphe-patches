@@ -1,3 +1,20 @@
+## [1.8.0](https://github.com/6zev/morphe-patches/compare/v1.7.15...v1.8.0) (2026-12-12)
+
+### ✨ New Features
+
+* **3.9:** support tvQuickActions 3.9.0 and document the native findings ([5c9e4cb](https://github.com/6zev/morphe-patches/commit/5c9e4cb572a06a74e60a1c0f02c0c9bc14c9b253)), closes [#2](https://github.com/6zev/morphe-patches/issues/2) [#1](https://github.com/6zev/morphe-patches/issues/1)
+* patch the native engine by structure instead of fixed offsets ([c7d137f](https://github.com/6zev/morphe-patches/commit/c7d137f8b2d60c61f87507e8e9d3c154055c1aec))
+
+### 🐛 Bug Fixes
+
+* **engine:** neutralise nativeControl on 64-bit as well ([f4e16fa](https://github.com/6zev/morphe-patches/commit/f4e16fa2e85b76e9d981006796b02934055005bd)), closes [#0](https://github.com/6zev/morphe-patches/issues/0)
+* **engine:** never retarget a symbol-based init_array entry ([b1ddf65](https://github.com/6zev/morphe-patches/commit/b1ddf65d819a95f4c9cba2e77a37215e80baa98b))
+* **engine:** on 32-bit, neutralise each constructor in place ([ee459d7](https://github.com/6zev/morphe-patches/commit/ee459d78f0ebb3cea97b7452c7214911fbd56243))
+* **engine:** pick the return gadget only from executable segments ([daeb087](https://github.com/6zev/morphe-patches/commit/daeb08716e318882f99f55982ab3fcd10c10ee75))
+* **engine:** redirect constructors through the RELA addend on 64-bit ([f1d882b](https://github.com/6zev/morphe-patches/commit/f1d882b80accb4e482bf26cac3f28810fd899b2f))
+* **patches:** build without the patcher util aliases ([af1293d](https://github.com/6zev/morphe-patches/commit/af1293d5e5ac49572da2bfcbf56f945066612129))
+* **patches:** stop assigning method.implementation ([178f813](https://github.com/6zev/morphe-patches/commit/178f813743270f222f4d8d2fd418c9b8cfa55d64))
+
 ## [1.7.15](https://github.com/6zev/morphe-patches/compare/v1.7.14...v1.7.15) (2026-11-28)
 
 ### 🐛 Bug Fixes
