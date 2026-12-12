@@ -99,34 +99,42 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopCommand() 
     val actionIndex = instructions.indexOfFirst { it.stringConstant() == RUN_COMMAND }
     if (actionIndex < 0) throw PatchException("Could not find the run command action")
 
-    // The RUN_COMMAND branch hands the raw Intent to a local helper (`v(Intent)` in 3.9.0, other
-    // names in other builds), which pulls the "command" extra out and forwards it. Resolve that
-    // helper from the branch itself instead of guessing a name, then follow it to the method that
-    // takes the command as a single String.
-    val runIntent = instructions.drop(actionIndex).asSequence()
-        .mapNotNull { it.methodCall() }
-        .firstOrNull { call ->
-            call.definingClass == ADB_SERVICE && call.returnType == "V" &&
-                call.parameterTypes.map { it.toString() } == listOf(INTENT)
-        }
-        ?: throw PatchException("Could not find the RUN_COMMAND handler")
+    // The RUN_COMMAND branch is written differently in each build: 3.9.0 hands the raw Intent to a
+    // local helper (`v(Intent)`), 3.8.0 reads the "command" extra inline and calls the runner
+    // directly. Resolve whichever shape is present.
+    val branch = instructions.drop(actionIndex)
+    val branchCall = branch.asSequence().mapNotNull { it.methodCall() }.firstOrNull()
 
-    val handler = service.methods.firstOrNull { method ->
-        method.name == runIntent.name && method.returnType.toString() == runIntent.returnType &&
-            method.parameterTypes.map { it.toString() } ==
-            runIntent.parameterTypes.map { it.toString() }
-    } ?: throw PatchException("Could not find the RUN_COMMAND handler body")
+    val runReference = if (branchCall != null && branchCall.parameterTypes.map { it.toString() } ==
+        listOf(INTENT)
+    ) {
+        val handler = service.methods.firstOrNull { method ->
+            method.name == branchCall.name &&
+                method.returnType.toString() == branchCall.returnType &&
+                method.parameterTypes.map { it.toString() } ==
+                branchCall.parameterTypes.map { it.toString() }
+        } ?: throw PatchException("Could not find the RUN_COMMAND handler body")
 
-    val handlerCalls = handler.implementation?.instructions?.toList()
-        ?: throw PatchException("The RUN_COMMAND handler has no body")
+        val handlerCalls = handler.implementation?.instructions?.toList()
+            ?: throw PatchException("The RUN_COMMAND handler has no body")
 
-    val runReference = handlerCalls.asSequence()
-        .mapNotNull { it.methodCall() }
-        .firstOrNull { call ->
-            call.definingClass == ADB_SERVICE && call.returnType == "V" &&
-                call.parameterTypes.map { it.toString() } == listOf(STRING)
-        }
-        ?: throw PatchException("Could not find where AdbLibService runs a command")
+        handlerCalls.asSequence()
+            .mapNotNull { it.methodCall() }
+            .firstOrNull { call ->
+                call.definingClass == ADB_SERVICE && call.returnType == "V" &&
+                    call.parameterTypes.map { it.toString() } == listOf(STRING)
+            }
+            ?: throw PatchException("Could not find where AdbLibService runs a command")
+    } else {
+        // 3.8.0: the branch reads the extra and calls the runner itself.
+        branch.asSequence()
+            .mapNotNull { it.methodCall() }
+            .firstOrNull { call ->
+                call.definingClass == ADB_SERVICE && call.returnType == "V" &&
+                    call.parameterTypes.map { it.toString() } == listOf(STRING)
+            }
+            ?: throw PatchException("Could not find where AdbLibService runs a command")
+    }
 
     val run = service.methods.firstOrNull { method ->
         method.name == runReference.name && method.returnType.toString() == runReference.returnType &&
@@ -165,12 +173,27 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopCommand() 
  * at which the command that will run is known.
  */
 private fun app.morphe.patcher.patch.BytecodePatchContext.blockOwnStopInShellHelpers() {
-    val shellHelper = classDefByStrings("AdbShellHelper", StringComparisonType.EQUALS).firstOrNull()
-        ?: throw PatchException("Could not find the AdbShellHelper class")
+    // The shell helper is obfuscated differently in every build (`util/K.K` in 3.8.0, `util/Q.S`
+    // in 3.9.0), and more than one class logs under AdbShellHelper, so take the first class that
+    // actually has a (Context, String) -> V3/j method and guard that.
+    val shellHelper = classDefByStrings("AdbShellHelper", StringComparisonType.EQUALS)
+        .firstOrNull { classDef ->
+            classDef.methods.any { method ->
+                method.returnType.toString() == STREAM &&
+                    method.parameterTypes.map { it.toString() } ==
+                    listOf("Landroid/content/Context;", STRING)
+            }
+        }
+        ?: throw PatchException("Could not find the AdbShellHelper command runner")
+
+    val shellMethod = shellHelper.methods.first { method ->
+        method.returnType.toString() == STREAM &&
+            method.parameterTypes.map { it.toString() } == listOf("Landroid/content/Context;", STRING)
+    }
 
     dropOwnStopCommands(
         owner = shellHelper.type.toString(),
-        name = "S",
+        name = shellMethod.name,
         parameters = listOf("Landroid/content/Context;", STRING),
         isStatic = true,
         tag = "TVQA-GUARD/AdbShellHelper",
