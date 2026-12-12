@@ -1,3 +1,9 @@
+## [1.8.1](https://github.com/6zev/morphe-patches/compare/v1.8.0...v1.8.1) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **never-stop:** resolve the RUN_COMMAND handler instead of guessing ([94c1c45](https://github.com/6zev/morphe-patches/commit/94c1c45adfbde388b4708c3255899de844a74289))
+
 ## [1.8.0](https://github.com/6zev/morphe-patches/compare/v1.7.15...v1.8.0) (2026-12-12)
 
 ### ✨ New Features
