@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-12T23:05:38",
-  "description": "## [1.8.3](https://github.com/6zev/morphe-patches/compare/v1.8.2...v1.8.3) (2026-12-12)\n\n### 🐛 Bug Fixes\n\n* **never-stop:** support both the 3.8 and 3.9 layouts ([b2da3e5](https://github.com/6zev/morphe-patches/commit/b2da3e5fe5abbe65e4e33f3d196167846d617ca0))",
-  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.8.3/patches-1.8.3.mpp",
+  "created_at": "2026-12-12T23:43:14",
+  "description": "## [1.8.4](https://github.com/6zev/morphe-patches/compare/v1.8.3...v1.8.4) (2026-12-12)\n\n### 🐛 Bug Fixes\n\n* **never-stop:** try the direct runner before the Intent handler ([906d323](https://github.com/6zev/morphe-patches/commit/906d323e3c0f187634c52b77df9656632b8b0db6))",
+  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.8.4/patches-1.8.4.mpp",
   "signature_download_url": "",
-  "version": "1.8.3"
+  "version": "1.8.4"
 }

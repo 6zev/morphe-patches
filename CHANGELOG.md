@@ -1,3 +1,9 @@
+## [1.8.4](https://github.com/6zev/morphe-patches/compare/v1.8.3...v1.8.4) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **never-stop:** try the direct runner before the Intent handler ([906d323](https://github.com/6zev/morphe-patches/commit/906d323e3c0f187634c52b77df9656632b8b0db6))
+
 ## [1.8.3](https://github.com/6zev/morphe-patches/compare/v1.8.2...v1.8.3) (2026-12-12)
 
 ### 🐛 Bug Fixes
