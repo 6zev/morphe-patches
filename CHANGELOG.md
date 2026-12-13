@@ -1,3 +1,9 @@
+## [1.8.5](https://github.com/6zev/morphe-patches/compare/v1.8.4...v1.8.5) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* **never-stop:** resolve anchors from both builds and stop clobbering live registers ([4960011](https://github.com/6zev/morphe-patches/commit/4960011114f58151114cf54cc852a550b19853ca))
+
 ## [1.8.4](https://github.com/6zev/morphe-patches/compare/v1.8.3...v1.8.4) (2026-12-12)
 
 ### 🐛 Bug Fixes
