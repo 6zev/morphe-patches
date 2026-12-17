@@ -82,6 +82,7 @@ https://github.com/6zev/morphe-patches
 |---|---|
 | 3.8.0 (427) | ✅ use **Unlock native engine** - its instruction offsets come from this build |
 | 3.9.0 (435) | ✅ use **Unlock native engine (3.9)** - same result, the library layout moved |
+| 3.10.0 | ✅ use **Unlock native engine (3.10)** - structural, so it reads the layout instead of pinning it |
 | any other 3.x | ⚠️ licence and never-stop only; both version-specific native patches refuse the build |
 
 Each native patch is written for one build and says so before it changes a byte: it checks the
