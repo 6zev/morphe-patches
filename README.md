@@ -80,8 +80,16 @@ https://github.com/6zev/morphe-patches
 
 | App version | Status |
 |---|---|
-| 3.8.0 (427) | ✅ developed and tested against this build; the native patch is pinned to its offsets |
-| any other 3.x | ⚠️ licence patch only - it matches by structure, the native offsets do not |
+| 3.8.0 (427) | ✅ use **Unlock native engine** - its instruction offsets come from this build |
+| 3.9.0 (435) | ✅ use **Unlock native engine (3.9)** - same result, the library layout moved |
+| any other 3.x | ⚠️ licence and never-stop only; both version-specific native patches refuse the build |
+
+Each native patch is written for one build and says so before it changes a byte: it checks the
+machine type, one instruction that identifies the build, and every instruction it rewrites, and it
+refuses - naming the patch's declared compatibility - rather than damaging a library it does not
+recognise. Selecting the patch for the other build therefore fails at patch time with
+`is not the library this patch was written for`, which is the guard working, not a missing
+feature. Pick the row above that matches the APK you are patching.
 
 Get the **original, unmodified APK** (ApkMirror, UpToDown or the Play Store) — do not patch an
 APK that was already modded, its fingerprints will not match.
