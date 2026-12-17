@@ -1,3 +1,9 @@
+## [1.10.0](https://github.com/6zev/morphe-patches/compare/v1.9.1...v1.10.0) (2026-12-17)
+
+### ✨ New Features
+
+* **3.10:** support tvQuickActions Pro 3.10.0 ([7a58f97](https://github.com/6zev/morphe-patches/commit/7a58f97b8dbdcfb3895ec3d96f5d2e0d789992b6))
+
 ## [1.9.1](https://github.com/6zev/morphe-patches/compare/v1.9.0...v1.9.1) (2026-12-17)
 
 ### 🐛 Bug Fixes

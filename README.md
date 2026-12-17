@@ -55,9 +55,9 @@ https://github.com/6zev/morphe-patches
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.9.1](https://github.com/6zev/morphe-patches/releases/tag/v1.9.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;7 patches total
+> **[v1.10.0](https://github.com/6zev/morphe-patches/releases/tag/v1.10.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;8 patches total
 <details open>
-<summary>📦 tvQuickActions Pro&nbsp;&nbsp;•&nbsp;&nbsp;7 patches</summary>
+<summary>📦 tvQuickActions Pro&nbsp;&nbsp;•&nbsp;&nbsp;8 patches</summary>
 <br>
 
 **Package name:** `dev.vodik7.tvquickactions`
@@ -68,6 +68,7 @@ https://github.com/6zev/morphe-patches
 | [ADB speed-up: verbose server logs](#adb-speed-up-verbose-server-logs) | Unlocks the engine's own log so a device log says why the ADB server stops. Every message the engine prints is gated by a level check that is always false in a release build; this patch makes it always true, so the lifecycle and both System.exit reasons show up under the "Server" tag. |  |
 | [Never stop itself](#never-stop-itself) | Keeps the app from stopping its own package. Stop recent apps, Restart app and Force stop app all end in `am force-stop <package>` run over ADB, and the app is in the recents list it works from, so once an ADB connection is up the app stops itself, restarts, and loops every few seconds. The app only skips the foreground app, and only when the matching preference is enabled, so this covers what the preference does not. Custom ADB command actions are covered too, and such a command is logged under the TVQA-GUARD tag before it is dropped. |  |
 | [Unlock native engine](#unlock-native-engine) | Patches libd.so so the engine runs on a re-signed APK: the anti-tamper constructor that destroys a global mutex is disabled, and the traps the verification routine plants inside its own code - udf #0 (SIGILL) and stores of the markers 0xdead and 0xdeadbeef (SIGSEGV) - become no-ops, leaving the routine's work intact. Without this the app aborts within a fraction of a second of launch. |  |
+| [Unlock native engine (3.10)](#unlock-native-engine-3-10) | Disarms the anti-tamper in the 3.10 libraries by reading their constructor table, PLT stubs and JNI symbols instead of fixed offsets: the constructors return immediately, the mutex the verification routine destroys is left alone, the library can no longer be unloaded, and the JNI entry that aborts the runtime returns. |  |
 | [Unlock native engine (3.9)](#unlock-native-engine-3-9) | Patches the 3.9 libraries so the engine runs on a re-signed APK: the constructors that carry the anti-tamper are turned into no-ops, the calls into its verification routine are removed, and the mutex the routine destroys is left alone so the threads that share it keep running. |  |
 | [Unlock native engine (any version)](#unlock-native-engine-any-version) | Finds the constructor table, the PLT stubs and the JNI symbols inside the libraries instead of relying on fixed offsets, then disarms the anti-tamper: the constructors return immediately, the mutex the routine destroys is left alone, the library can no longer be unloaded, and the JNI entry that aborts the runtime returns. |  |
 | [Unlock premium](#unlock-premium) | Reports the app as licensed, which unlocks the premium features. |  |
