@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T22:39:25",
-  "description": "## [1.9.0](https://github.com/6zev/morphe-patches/compare/v1.8.6...v1.9.0) (2026-12-15)\n\n### ✨ New Features\n\n* **adb:** keep the engine server alive and open its log ([1c5296b](https://github.com/6zev/morphe-patches/commit/1c5296bcac9438007a5773613365f20416561c3e))",
-  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.9.0/patches-1.9.0.mpp",
+  "created_at": "2026-12-17T22:08:25",
+  "description": "## [1.9.1](https://github.com/6zev/morphe-patches/compare/v1.9.0...v1.9.1) (2026-12-17)\n\n### 🐛 Bug Fixes\n\n* correct misleading native patch compatibility diagnostics ([#11](https://github.com/6zev/morphe-patches/issues/11)) ([8e71948](https://github.com/6zev/morphe-patches/commit/8e719489a6552a0b8eeee29e7c4ec6e59520ac03))",
+  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.9.1/patches-1.9.1.mpp",
   "signature_download_url": "",
-  "version": "1.9.0"
+  "version": "1.9.1"
 }
