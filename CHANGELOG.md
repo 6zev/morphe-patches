@@ -1,3 +1,13 @@
+## [1.11.0](https://github.com/6zev/morphe-patches/compare/v1.10.0...v1.11.0) (2026-12-19)
+
+### ✨ New Features
+
+* **vidhub:** add Morphe patches for VidHub premium and install-source check ([d9f4ba7](https://github.com/6zev/morphe-patches/commit/d9f4ba7778df685c4f4d112a0932bb75f8be285e))
+
+### 🐛 Bug Fixes
+
+* **vidhub:** build against Morphe patcher 2.1 APIs ([d105c66](https://github.com/6zev/morphe-patches/commit/d105c66b67c8434f6932281698579d156a0a300e))
+
 ## [1.10.0](https://github.com/6zev/morphe-patches/compare/v1.9.1...v1.10.0) (2026-12-17)
 
 ### ✨ New Features
