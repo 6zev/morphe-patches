@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-19T11:16:36",
-  "description": "## [1.11.2](https://github.com/6zev/morphe-patches/compare/v1.11.1...v1.11.2) (2026-12-19)\n\n### 🐛 Bug Fixes\n\n* **vidhub:** call getSharedPreferences with invoke-virtual ([4d08ab5](https://github.com/6zev/morphe-patches/commit/4d08ab55cde4388c03e18220d6fad43ac329237d))",
-  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.11.2/patches-1.11.2.mpp",
+  "created_at": "2026-12-19T11:52:22",
+  "description": "## [1.11.3](https://github.com/6zev/morphe-patches/compare/v1.11.2...v1.11.3) (2026-12-19)\n\n### 🐛 Bug Fixes\n\n* **vidhub:** retain original signature on patchers that support it ([fbcc439](https://github.com/6zev/morphe-patches/commit/fbcc439943f768222c70f190e236669b8e2a4e59))",
+  "download_url": "https://github.com/6zev/morphe-patches/releases/download/v1.11.3/patches-1.11.3.mpp",
   "signature_download_url": "",
-  "version": "1.11.2"
+  "version": "1.11.3"
 }

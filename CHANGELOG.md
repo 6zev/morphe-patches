@@ -1,3 +1,9 @@
+## [1.11.3](https://github.com/6zev/morphe-patches/compare/v1.11.2...v1.11.3) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **vidhub:** retain original signature on patchers that support it ([fbcc439](https://github.com/6zev/morphe-patches/commit/fbcc439943f768222c70f190e236669b8e2a4e59))
+
 ## [1.11.2](https://github.com/6zev/morphe-patches/compare/v1.11.1...v1.11.2) (2026-12-19)
 
 ### 🐛 Bug Fixes
