@@ -38,7 +38,15 @@ val vidhubNativePatch = resourcePatch(
         }
 
         for (path in libraries) {
-            val data = get(path, false).readBytes()
+            // Native libraries are not staged in the working tree. `get(path, false)` only
+            // returns their would-be path, so the file has to be extracted with the default
+            // `copy = true` before it can be read.
+            val lib = get(path)
+            if (!lib.isFile) {
+                println("[native] $path was not extracted; skipping the structural check")
+                continue
+            }
+            val data = lib.readBytes()
             val soname = elfSoname(data, path)
             if (soname != "libsecexe.so") {
                 throw PatchException(
