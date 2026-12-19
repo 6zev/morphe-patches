@@ -225,7 +225,7 @@ private fun seedSmali(): String = buildString {
     appendLine(".method public static patchSeed(Landroid/content/Context;Ljava/lang/String;)V")
     appendLine("    .prologue")
     appendLine("    const/4 v0, 0x0")
-    appendLine("    invoke-interface { p0, p1, v0 }, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;")
+    appendLine("    invoke-virtual { p0, p1, v0 }, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;")
     appendLine("    move-result-object v1")
     appendLine("    invoke-interface { v1 }, Landroid/content/SharedPreferences;->edit()$EDITOR")
     appendLine("    move-result-object v2")
