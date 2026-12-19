@@ -1,3 +1,9 @@
+## [1.11.1](https://github.com/6zev/morphe-patches/compare/v1.11.0...v1.11.1) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **vidhub:** extract libnesec.so before reading it ([ea05503](https://github.com/6zev/morphe-patches/commit/ea0550301e22f8f4b297797d32bf525407f96d8a))
+
 ## [1.11.0](https://github.com/6zev/morphe-patches/compare/v1.10.0...v1.11.0) (2026-12-19)
 
 ### ✨ New Features
