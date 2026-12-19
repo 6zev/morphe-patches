@@ -10,10 +10,16 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.util.addMethod
 import app.morphe.patcher.util.returnEarly
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.smali.InlineSmaliCompiler
 import app.vidhub.patches.shared.VidhubConstants.VIDHUB
 import app.vidhub.patches.shared.VidhubConstants.VIDHUB_MOBILE
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 /**
  * The visible dex contains only the NetEase NIS shell; the real application is decrypted at
@@ -123,8 +129,9 @@ private fun BytecodePatchContext.disarmRiskDialog() {
 /**
  * Adds the state writer to the shell application and calls it before the real app starts.
  *
- * Three methods are added to `MyApplication` with `addMethod`, which compiles the smali and finds
- * the register count, so no `.registers` line is guessed by hand:
+ * Three methods are added to `MyApplication` with [addStaticMethod], which compiles the smali with
+ * Morphe's inline compiler. The register counts are the locals used by each body plus its
+ * parameters, so `p0` and `p1` resolve exactly as they do in an ordinary method.
  *
  * - `patchSeed` writes one preference file;
  * - `patchLicenses` reflects into `LicensesHelper` once the real classes are loaded;
@@ -139,9 +146,9 @@ private fun BytecodePatchContext.injectLicenseState() {
         ?: throw PatchException("Could not find the NIS shell application $SHELL_APPLICATION")
     val mutable = mutableClassDefBy(app.type)
 
-    mutable.addMethod(name = "patchSeed", parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;"), smali = seedSmali())
-    mutable.addMethod(name = "patchLicenses", parameters = listOf("Landroid/content/Context;"), smali = licenseSmali())
-    mutable.addMethod(name = "patchInit", parameters = listOf("Landroid/content/Context;"), smali = initSmali())
+    mutable.addStaticMethod("patchSeed", listOf("Landroid/content/Context;", "Ljava/lang/String;"), 8, seedSmali())
+    mutable.addStaticMethod("patchLicenses", listOf("Landroid/content/Context;"), 11, licenseSmali())
+    mutable.addStaticMethod("patchInit", listOf("Landroid/content/Context;"), 3, initSmali())
 
     val attach = mutable.methods.firstOrNull { it.name == "attachBaseContext" }
         ?: throw PatchException("Could not find $SHELL_APPLICATION->attachBaseContext")
@@ -156,6 +163,46 @@ private fun BytecodePatchContext.injectLicenseState() {
     onCreate.addInstructions(0, "invoke-static { p0 }, $SHELL_APPLICATION->patchInit(Landroid/content/Context;)V")
 
     println("[vidhub] licence state seeded in ${PREFERENCE_NAMES.size} preference files")
+}
+
+/**
+ * Adds a static void method to the shell class.
+ *
+ * Morphe 2.1 has no `addMethod` helper, so the smali body is compiled with the same inline
+ * compiler the patcher uses for `addInstructions`, wrapped in an immutable dexlib2 method and
+ * then handed to the mutable class as a mutable method.
+ */
+private fun MutableClass.addStaticMethod(
+    name: String,
+    parameters: List<String>,
+    registers: Int,
+    body: String,
+): MutableMethod {
+    val implementation = MutableMethodImplementation(registers)
+    val bodyOnly = body.lineSequence()
+        .filterNot { line ->
+            val trimmed = line.trim()
+            trimmed.startsWith(".method ") || trimmed == ".end method" ||
+                    trimmed.startsWith(".registers ") || trimmed == ".prologue"
+        }
+        .joinToString("\n")
+    InlineSmaliCompiler
+        .compile(bodyOnly, parameters.joinToString(""), registers, true)
+        .forEach { implementation.addInstruction(it) }
+
+    val method = ImmutableMethod(
+        type,
+        name,
+        parameters.map { ImmutableMethodParameter(it, null, null) },
+        "V",
+        AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+        null,
+        null,
+        implementation,
+    )
+    val mutable = MutableMethod(method)
+    methods.add(mutable)
+    return mutable
 }
 
 /** `patchInit(Context)`: forces the official marker, seeds preferences and sets the licence. */

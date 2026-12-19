@@ -32,13 +32,17 @@ There is no patchable install-source routine in the on-disk bytes. A native patc
 those bytes corrupts the unpacker. The native check is therefore defeated at the two layers
 that *are* present in the APK:
 
-1. **Certificate** — the shell reads its own APK's signing certificate. Keeping the original
-   v1/v2 signature blocks (`retainOriginalV1Signature` / `retainOriginalV2Signature`) makes the
-   re-signed, patched APK still carry the certificate the native verifier expects.
-2. **Verdict consumer** — the native engine reports its risk verdict to
+1. **Verdict consumer** — the native engine reports its risk verdict to
    `NEDialog.showRiskMessage(int, String)`. `showProbation` calls it during
    `attachBaseContext`, and `exitApp` terminates the process. Those methods are in the visible
    shell dex and are reduced to no-ops.
+2. **Library identity** — `libnesec.so` is checked by its ELF `DT_SONAME` (`libsecexe.so`) before
+   the app is rebuilt, so a wrong or tampered shell is refused instead of patched blindly.
+
+Morphe patcher 2.1 (the version this bundle builds against) has no
+`retainOriginalV1Signature` / `retainOriginalV2Signature` API. A build that verifies the original
+certificate from the signing block cannot be served by this bundle; that needs a newer patcher or
+an offline re-signing step. Installing with an official installer tag still helps the probe.
 
 ## Shell classes (decompiled with jadx from the 55 KB dex)
 

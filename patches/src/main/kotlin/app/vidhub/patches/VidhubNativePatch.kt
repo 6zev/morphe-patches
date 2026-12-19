@@ -16,35 +16,29 @@ import app.vidhub.patches.shared.VidhubConstants.VIDHUB_MOBILE
  * 3.0.4 this is `libnesec.so`, a self-decrypting ELF that unpacks its real code at load time:
  * `.gnu.fragment` is ciphertext on disk, there is no `JNI_OnLoad` symbol, and the three entries
  * of `DT_INIT_ARRAY` are the unpacking routine. Byte-editing that library corrupts the app, so
- * this patch defeats the check where it is actually made: it keeps the developer's signature
- * block in the patched APK and verifies that the native library is the expected NIS build.
- *
- * Android installs the patched APK under the new signature while the shell still reads the old
- * one from the retained block, which is the same result a native byte patch of the verifier
- * would give, without guessing an offset inside encrypted code.
+ * this patch checks it by structure and leaves its bytes alone. The install-source verdict is
+ * removed where it reaches Java, in [vidhubPremiumPatch], which no-ops the risk dialog and its
+ * exit path.
  */
 @Suppress("unused")
 val vidhubNativePatch = resourcePatch(
     name = "Bypass native install-source check",
-    description = "Keeps the original v1 and v2 signature blocks so the NetEase NIS native " +
-            "engine sees the certificate it expects, and verifies libnesec.so structurally " +
-            "before the app is rebuilt. Needed on a re-signed VidHub build.",
+    description = "Verifies libnesec.so by its ELF structure before the app is rebuilt. " +
+            "The NIS native library is self-decrypting, so its bytes are left intact; the " +
+            "install-source check is removed in Unlock premium, which disables the risk dialog.",
     default = true,
 ) {
     compatibleWith(VIDHUB, VIDHUB_MOBILE)
     dependsOn(vidhubPremiumPatch)
 
     execute {
-        retainOriginalV1Signature()
-        retainOriginalV2Signature()
-
         val libraries = listApkEntries("lib/").filter { it.endsWith("libnesec.so") }
         if (libraries.isEmpty()) {
             throw PatchException("The APK has no NIS shell library (libnesec.so).")
         }
 
         for (path in libraries) {
-            val data = resourceFile(path, false).readBytes()
+            val data = get(path, false).readBytes()
             val soname = elfSoname(data, path)
             if (soname != "libsecexe.so") {
                 throw PatchException(
@@ -52,7 +46,7 @@ val vidhubNativePatch = resourcePatch(
                             "Use an unmodified VidHub APK."
                 )
             }
-            println("[native] $path: NIS shell verified, original signature retained")
+            println("[native] $path: NIS shell verified (${data.size} bytes, SONAME $soname)")
         }
     }
 }
