@@ -32,6 +32,12 @@ val vidhubNativePatch = resourcePatch(
     dependsOn(vidhubPremiumPatch)
 
     execute {
+        // The bundle compiles against Morphe patcher 2.1, where these helpers do not exist yet.
+        // Newer patchers (2.9 and later) call them to keep the original certificate in the
+        // rebuilt APK, which is what the NIS native verifier reads. Call them reflectively so
+        // the same bundle keeps working on both versions.
+        retainOriginalSignatures()
+
         val libraries = listApkEntries("lib/").filter { it.endsWith("libnesec.so") }
         if (libraries.isEmpty()) {
             throw PatchException("The APK has no NIS shell library (libnesec.so).")
@@ -55,6 +61,34 @@ val vidhubNativePatch = resourcePatch(
                 )
             }
             println("[native] $path: NIS shell verified (${data.size} bytes, SONAME $soname)")
+        }
+    }
+}
+
+/**
+ * Keeps the original v1 and v2 signatures when the running patcher supports it.
+ *
+ * The NIS shell reads its own certificate from the APK, including from native code through the
+ * v2 signing block. A re-signed build that presents only the new certificate is killed by the
+ * risk engine without a Java exception. Patcher 2.9 exposes `retainOriginalV1Signature` and
+ * `retainOriginalV2Signature` as top-level functions in `PatchFunctionsKt`; patcher 2.1, which
+ * this bundle is compiled against, does not, so they are looked up at runtime and skipped when
+ * absent.
+ */
+private fun retainOriginalSignatures() {
+    val functions = try {
+        Class.forName("app.morphe.patcher.patch.PatchFunctionsKt")
+    } catch (exception: Throwable) {
+        println("[native] signature retention unavailable in this patcher")
+        return
+    }
+
+    for (name in listOf("retainOriginalV1Signature", "retainOriginalV2Signature")) {
+        try {
+            functions.getMethod(name).invoke(null)
+            println("[native] enabled $name")
+        } catch (exception: Throwable) {
+            println("[native] $name unavailable: ${exception.javaClass.simpleName}")
         }
     }
 }

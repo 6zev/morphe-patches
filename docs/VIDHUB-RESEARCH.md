@@ -39,10 +39,11 @@ that *are* present in the APK:
 2. **Library identity** — `libnesec.so` is checked by its ELF `DT_SONAME` (`libsecexe.so`) before
    the app is rebuilt, so a wrong or tampered shell is refused instead of patched blindly.
 
-Morphe patcher 2.1 (the version this bundle builds against) has no
-`retainOriginalV1Signature` / `retainOriginalV2Signature` API. A build that verifies the original
-certificate from the signing block cannot be served by this bundle; that needs a newer patcher or
-an offline re-signing step. Installing with an official installer tag still helps the probe.
+Morphe patcher 2.1, which this bundle compiles against, has no `retainOriginalV1Signature` /
+`retainOriginalV2Signature` helpers. The functions do exist from patcher 2.9 onward, so
+`VidhubNativePatch` looks them up reflectively at patch time and skips them on older patchers.
+A build that verifies the original certificate from the signing block then keeps the developer's
+certificate while Android installs it with the new signature.
 
 ## Shell classes (decompiled with jadx from the 55 KB dex)
 
