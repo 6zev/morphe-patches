@@ -1,105 +1,78 @@
 # VidHub reverse-engineering notes
 
 Target: VidHub 3.0.4 (versionCode 329), `com.oumi.utility.media.hub` (TV) and
-`com.mac.utility.media.hub` (mobile). A local copy of the XAPK used for this analysis is in
-`/tmp/vhcheck/v.xapk`; the base APK carries the shell dex and `assets/nedata.db`, while the
-split `config.armeabi_v7a.apk` carries the native libraries.
+`com.mac.utility.media.hub` (mobile). A local copy of the XAPK is in `/tmp/vhcheck/v.xapk`.
 
 ## Framework and packing
 
-Not Flutter: the APK has no `libflutter.so`/`libapp.so`. It is a Kotlin/Android TV app on VLC
-(`libvlc.so`, `libvlcjni.so`, `libffmpegJNI.so`) with Play Billing and Firebase.
+Not Flutter. The app is a Kotlin/Android TV app on VLC with Play Billing and Firebase. The manifest
+application is `com.netease.nis.wrapper.MyApplication` (NetEase NIS / 易盾 `7.6.0_744`). The visible
+`classes.dex` is only 55 KB of shell classes; the real application is encrypted in
+`assets/nedata.db` and decrypted at runtime by `libnesec.so`.
 
-The manifest application is `com.netease.nis.wrapper.MyApplication` (NetEase NIS / 易盾
-`7.6.0_744`). The visible `classes.dex` is only 55 KB of shell classes; the real application is
-encrypted in `assets/nedata.db` (18 MB) and decrypted at runtime by `libnesec.so`.
-
-## Native boundary
+## Why the native library cannot be byte-patched
 
 `libnesec.so` is a self-decrypting ELF:
 
-- `.gnu.fragment` (vaddr `0x154`–`0x80000`) is ciphertext on disk; disassembly of it yields
-  random instructions. `JNI_OnLoad` is not an exported symbol; the only defined dynamic symbol
-  is a single obfuscated-named function.
-- `DT_INIT_ARRAY` has three real constructors (`0x95188`, `0x95224`, `0x95a38`) plus a zero
-  entry. They unpack the library, so turning them into `ret`, as the tvQuickActions engine
-  patch does, breaks the app.
-- Imports include `dlopen`/`dlsym`, `mmap`/`mprotect`, `popen`, `getenv`, `readlink`, `uname`,
-  `memcmp` — the usual anti-tamper/environment vocabulary.
+- `.gnu.fragment` is ciphertext on disk; disassembly of it yields random instructions. There is no
+  exported `JNI_OnLoad`; the only defined dynamic symbol has an obfuscated name.
+- `DT_INIT_ARRAY` has three constructors that unpack the library. Turning them into `ret` breaks
+  the app.
 - SONAME is `libsecexe.so`, which identifies the NIS build structurally.
+- Imports include `dlopen`/`dlsym`, `mmap`/`mprotect`, `popen`, `getenv`, `readlink`, `uname`,
+  `memcmp` — the usual anti-tamper vocabulary.
 
-There is no patchable install-source routine in the on-disk bytes. A native patch that edits
-those bytes corrupts the unpacker. The native check is therefore defeated at the two layers
-that *are* present in the APK:
+A device log with the earlier bytecode-only patch showed `libnesec.so ... ok` and **no FATAL
+EXCEPTION**, followed by a process restart. That is the NIS risk engine terminating the process
+through `exit_group` before Java sees anything.
 
-1. **Verdict consumer** — the native engine reports its risk verdict to
-   `NEDialog.showRiskMessage(int, String)`. `showProbation` calls it during
-   `attachBaseContext`, and `exitApp` terminates the process. Those methods are in the visible
-   shell dex and are reduced to no-ops.
-2. **Library identity** — `libnesec.so` is checked by its ELF `DT_SONAME` (`libsecexe.so`) before
-   the app is rebuilt, so a wrong or tampered shell is refused instead of patched blindly.
+## Native exit trap (from vipfucker v0.0.9 and the working ReSeam patch)
 
-Morphe patcher 2.1, which this bundle compiles against, has no `retainOriginalV1Signature` /
-`retainOriginalV2Signature` helpers. The functions do exist from patcher 2.9 onward, so
-`VidhubNativePatch` looks them up reflectively at patch time and skips them on older patchers.
-A build that verifies the original certificate from the signing block then keeps the developer's
-certificate while Android installs it with the new signature.
+`qianqi32/vipfucker` handles the NIS tamper verdict in `defpackage/pr3.java`: it seals `NEDialog`
+and `System.exit` / `Runtime.exit|halt` / `Process.killProcess|killProcessQuiet|sendSignal`, then
+calls `NativeGuard.arm()`. That loads `libvipfucker.so` and calls `nativeArm()`, which installs a
+`SIGSYS` handler, sets `PR_SET_NO_NEW_PRIVS` and a seccomp filter trapping `exit_group` (AArch64
+syscall 94) when its first argument is 28 — the status the NIS shell uses for a tampered app.
 
-## Shell classes (decompiled with jadx from the 55 KB dex)
+This bundle reproduces that statically, the same way the ReSeam patch does:
 
-`MyApplication.attachBaseContext`:
+- `libvipfucker.so` is bundled for `arm64-v8a` and `x86_64` and added only to APKs that already
+  ship native code for those ABIs. Builds with only 32-bit libraries cannot load the guard.
+- The compiled extension dex (`app.daremote.vidhub.VidhubPremium`, `Callbacks`,
+  `com.vipfucker.app.NativeGuard`) is added as the next free `classesN.dex`.
+- `MyApplication.attachBaseContext` calls `VidhubPremium.markOfficial(context)` before the shell
+  initialises, which arms the native guard and sets `mOfficial = true`.
+- `MyApplication.onCreate` calls `VidhubPremium.init(context)` after the real application starts,
+  which seeds preferences and repeats the licence injection while the decrypted classes appear.
 
-- loads `libnesec.so` through `MyJni.load`, unpacks the real application with `MyJni.cl`/`ra`;
-- calls `NEDialog.showProbation(...)`, which calls `showRiskMessage(9, "")` when the probe string
-  is empty;
-- `mOfficial` is already `true` by default, but the patch reasserts it.
+## Premium state
 
-`NEDialog.showRiskMessage` shows the risk toast only when the package name returned by the
-native side equals the app's package name — this is the "install from official source" gate.
-`exitApp` starts a home intent and calls `System.exit(0)`.
+`LicensesHelper.isVip()` and `SharedUtils.isLogon()` live in the decrypted dex, so neither Morphe
+nor ReSeam can intercept them statically. Both reproduce the data state vipfucker forces:
 
-`MyJni` exposes the native surface: `load`, `ra`, `run`, `ip`, `cl`, `cp`, `getEnvInfo`. The
-premium classes behind the shell are named `com.mac.utility.media.hub.core.licenses.*` in both
-packages.
-
-## Premium logic (cross-checked with vipfucker v0.0.9)
-
-`qianqi32/vipfucker` lists VidHub as "全版本通杀 / 解锁本地会员". Its rule hooks:
-
-| Class / preference | Forced value |
+| State | Seeded value |
 | --- | --- |
-| `LicensesHelper.isVip()` | `true` |
-| `LicensesHelper.getLicenses()` / `getValidLicenses()` | `[VHLicense(0, null)]` |
-| `LicensesHelper.setLicenses(List)` | no-op |
-| `SharedUtils.isLogon()` | `true` |
-| `MCSettings.getVideoPlayLimitCount()` | `Integer.MAX_VALUE` |
-| `MCSettings.getPlayedMediaCount()` | `0` |
-| `PlayableMediaItem.isVipLimited*()` | `false` |
-| `PurchasedActivity` launch / `VideoPlayActivity.needShowPurchase` | redirected / `false` |
+| `isVip`, `vip`, `svip`, `isLogon`, `PERMANENT_VIP`, … | `true` in every plausible preference file |
+| `vip_expire`, `last_retrieve_licenses_date`, … | `Long.MAX_VALUE` |
+| `licenses`, `licenses_response_key` | `[]` |
+| `vip_type` | `PERMANENT_VIP` |
+| `VIDEO_PLAY_LIMIT_COUNT` | `Integer.MAX_VALUE` |
+| `PLAYED_MEDIA_COUNT` | `0` |
+| `LicensesHelper.setLicenses([VHLicense(0, null)])` | invoked once the real classes are visible |
 
-Morphe, like ReSeam, has no runtime hooking API. The patch reproduces the data state those
-hooks force: it seeds every plausible preference file with the VIP/login booleans, maximum
-expiry timestamps, a permanent VIP type and unlimited/zero playback counters, and reflects into
-`LicensesHelper.setLicenses([VHLicense(0, null)])` once the decrypted classes are visible.
-Because this happens in `attachBaseContext`, before the real `Application.onCreate`, the values
-are in place before the first licence read.
-
-## Leaked preference keys
-
-`VHLicensePrefs`, `encrypted_licenses`, `encrypted_licenses_iv`, `licenses`,
-`licenses_response_key`, `licenses_api_key`, `licenses_api_secret`, `iap_licenses_updated`,
-`logon`, `PERMANENT_VIP`, `vip_type`, `vip_info`, `vip_level_label`, `isVip`, `vip`, `svip`,
-`vip_expire`, `thirdPartyVipExpire`, `VIDEO_PLAY_LIMIT_COUNT`, `PLAYED_MEDIA_COUNT`.
+`NEDialog.showRiskMessage`, `showDialog`, `showProbation` and `showToast` are neutralised, and
+`exitApp` returns false. Only the shell dex is present at patch time, so these are the bytecode
+half of the fix.
 
 ## Testing on a device
 
-Install the patched XAPK with an official installer tag so the NIS install-source probe has a
-chance to pass even before the patch takes effect:
+Uninstall any previous VidHub first so stale `shared_preferences` cannot overwrite the seeded
+values. Install with an official installer tag so the NIS install-source probe has a chance to
+pass even before the guard is armed:
 
 ```sh
 adb install-multiple -r -i com.android.vending base.apk config.armeabi_v7a.apk
 ```
 
-Uninstall any previous VidHub first so stale `shared_preferences` cannot overwrite the seeded
-values. Check the purchase page and the playback quota, then read logcat for `NEDialog` risk
-messages; none should appear.
+Some builds only accept a Chinese store installer; try `-i com.xiaomi.market` or
+`-i com.huawei.appmarket`. Then open VidHub and check the purchase page and playback quota.
