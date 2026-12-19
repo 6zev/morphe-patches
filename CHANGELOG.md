@@ -1,3 +1,9 @@
+## [1.11.2](https://github.com/6zev/morphe-patches/compare/v1.11.1...v1.11.2) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **vidhub:** call getSharedPreferences with invoke-virtual ([4d08ab5](https://github.com/6zev/morphe-patches/commit/4d08ab55cde4388c03e18220d6fad43ac329237d))
+
 ## [1.11.1](https://github.com/6zev/morphe-patches/compare/v1.11.0...v1.11.1) (2026-12-19)
 
 ### 🐛 Bug Fixes
