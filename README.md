@@ -55,7 +55,7 @@ https://github.com/6zev/morphe-patches
 ## 🩹 Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.11.3](https://github.com/6zev/morphe-patches/releases/tag/v1.11.3)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;12 patches total
+> **[v1.11.4](https://github.com/6zev/morphe-patches/releases/tag/v1.11.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;12 patches total
 <details open>
 <summary>📦 tvQuickActions Pro&nbsp;&nbsp;•&nbsp;&nbsp;8 patches</summary>
 <br>
@@ -83,8 +83,8 @@ https://github.com/6zev/morphe-patches
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Bypass native install-source check](#bypass-native-install-source-check) | Verifies libnesec.so by its ELF structure before the app is rebuilt. The NIS native library is self-decrypting, so its bytes are left intact; the install-source check is removed in Unlock premium, which disables the risk dialog. |  |
-| [Unlock premium](#unlock-premium) | Unlocks VidHub local premium on all versions, both the TV app (com.oumi.utility.media.hub) and the mobile app (com.mac.utility.media.hub): seeds the VIP licence state, removes the playback quota and disables the NIS install-source risk dialog. |  |
+| [Bypass native install-source check](#bypass-native-install-source-check) | Adds a native seccomp trap for the NIS tamper exit on 64-bit ABIs and bundles the premium extension that arms it, so a re-signed VidHub starts and keeps premium. |  |
+| [Unlock premium](#unlock-premium) | Unlocks VidHub local premium on all versions, both the TV app (com.oumi.utility.media.hub) and the mobile app (com.mac.utility.media.hub): seeds the VIP licence state, removes the playback quota, disables the NIS install-source risk dialog and traps the shell's native tamper exit. |  |
 
 </details>
 
@@ -96,8 +96,8 @@ https://github.com/6zev/morphe-patches
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Bypass native install-source check](#bypass-native-install-source-check) | Verifies libnesec.so by its ELF structure before the app is rebuilt. The NIS native library is self-decrypting, so its bytes are left intact; the install-source check is removed in Unlock premium, which disables the risk dialog. |  |
-| [Unlock premium](#unlock-premium) | Unlocks VidHub local premium on all versions, both the TV app (com.oumi.utility.media.hub) and the mobile app (com.mac.utility.media.hub): seeds the VIP licence state, removes the playback quota and disables the NIS install-source risk dialog. |  |
+| [Bypass native install-source check](#bypass-native-install-source-check) | Adds a native seccomp trap for the NIS tamper exit on 64-bit ABIs and bundles the premium extension that arms it, so a re-signed VidHub starts and keeps premium. |  |
+| [Unlock premium](#unlock-premium) | Unlocks VidHub local premium on all versions, both the TV app (com.oumi.utility.media.hub) and the mobile app (com.mac.utility.media.hub): seeds the VIP licence state, removes the playback quota, disables the NIS install-source risk dialog and traps the shell's native tamper exit. |  |
 
 </details>
 

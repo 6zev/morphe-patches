@@ -1,3 +1,9 @@
+## [1.11.4](https://github.com/6zev/morphe-patches/compare/v1.11.3...v1.11.4) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **vidhub:** arm the vipfucker native tamper exit trap ([298b0d5](https://github.com/6zev/morphe-patches/commit/298b0d5b2eb097002acfdae15fea14349879c3f7))
+
 ## [1.11.3](https://github.com/6zev/morphe-patches/compare/v1.11.2...v1.11.3) (2026-12-19)
 
 ### 🐛 Bug Fixes
